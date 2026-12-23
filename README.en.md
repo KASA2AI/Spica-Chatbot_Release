@@ -4,7 +4,7 @@
 
 **A voice companion living on your desktop.** Transparent character artwork, live conversation, galgame companionship, anime watching, and singing—with your own characters, voices, and dialogue styles.
 
-[Website & demos](https://www.acgkasa.me/) · [Setup & customization](docs/README.en.md) · [Character assets](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6)
+[Setup and customization](docs/README.en.md)
 
 ## ✨ Features
 
@@ -18,11 +18,9 @@ A desktop-only app for Windows / Linux. Speech recognition supports local Qwen3-
 
 ## 🚀 Get started
 
-Use **Python 3.11, Git, and Conda**. An NVIDIA GPU is recommended for speech and heavier features.
+Open a terminal in the project root. Use **Python 3.11, Git, and Conda**. An NVIDIA GPU is recommended for speech and heavier features.
 
 ```bash
-git clone https://github.com/KASA2AI/Spica-Chatbot_Release.git
-cd Spica-Chatbot_Release
 conda create -n spica python=3.11 -y
 conda activate spica
 python -m pip install --upgrade pip
@@ -40,9 +38,9 @@ python -X utf8 webui_qt.py
 
 Windows also supports `powershell -ExecutionPolicy Bypass -File .\scripts\windows\run_spica.ps1`; its default Conda environment is `spica`.
 
-## 📦 Download characters and styles
+## 📦 Characters and styles
 
-[Baidu character asset pack](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6) · Access code: **`j2u6`**
+Try the [sample characters](Desktop-Packs/Characters/Examples/) and [bundled styles](Desktop-Packs/Dialogue-Styles/), or import your own packs.
 
 Extract the ZIP first. Keep character sources in `Desktop-Packs/Characters/` and styles in `Desktop-Packs/Dialogue-Styles/`. In settings, import the character folder containing `meta.json` and the style folder containing `style.json` separately, then click **重启程序** (Restart).
 

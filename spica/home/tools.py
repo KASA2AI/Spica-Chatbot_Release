@@ -31,7 +31,7 @@ def explicit_daily_restore_request(text):
 
 def register_home_tools(registry, alarms):
     definitions = (
-        ('set_wake_alarm', '设置未来24小时内单次叫醒。按本人消息日期和Asia/Shanghai时间传HH:MM及YYYY-MM-DD；相对时长只传after_minutes。普通“明早九点叫我”由核心优先修改同日固定的那次，“另外加一个”传additional=true，相对时长独立新增。有上午/晚上或目标歧义先问。永久时间/每周星期只在UI修改。成功后确认具体日期时间，并说明返回next中仍生效的更早临时闹钟；失败不能说已设置。设置不代表进入晚安。', alarms.set_from_text,
+        ('set_wake_alarm', '设置未来24小时内单次叫醒。按消息发出时的本机日期和时间传 HH:MM 及 YYYY-MM-DD；相对时长只传after_minutes。普通“明早九点叫我”由核心优先修改同日固定的那次，“另外加一个”传additional=true，相对时长独立新增。有上午/晚上或目标歧义先问。永久时间/每周星期只在UI修改。成功后确认具体日期时间，并说明返回next中仍生效的更早临时闹钟；失败不能说已设置。设置不代表进入晚安。', alarms.set_from_text,
          dict(local_time={'type': 'string'}, on_date={'type': 'string'},
               after_minutes={'type': 'number', 'exclusiveMinimum': 0, 'maximum': 1440},
               additional={'type': 'boolean'}, label={'type': 'string', 'maxLength': 80}), [], 'write'),
@@ -42,7 +42,7 @@ def register_home_tools(registry, alarms):
         ('control_wake_alarm', '取消未来24小时内尚未开始的明确那次叫醒，或明确恢复故障暂停的叫醒。已开始的叫醒仅在持续确认离床或满十分钟时结束；没有延后功能。再睡一会、拥抱等表达应依当前角色自然互动，不改变计时。', alarms.control_from_text,
          dict(action={'type': 'string', 'enum': ['cancel', 'resume']}, instance_id={'type': 'string', 'description': '查询得到的日期实例 ID；仅有一个进行中实例时可省略'}), ['action'], 'write'),
         ('prepare_home_bedtime', '本人明确说准备睡觉/晚安时使用：关灯并准备挂起到内存。自动关联未来24小时内最近闹钟，回复必须说明返回的具体日期时间，并说明 wake_readiness.warnings 中的具体异常；设备检查与到点实际执行结果分开，灯或相机故障时仍尝试语音叫醒。本人指定时间则传完整日期时间。没有闹钟时保持运行，只有 ask_wake_time=true 才问一次；明确不用叫醒时 no_wake=true。等待本轮回复和资源释放后复核 RTC；不足五分钟则保持运行准备，不声称已经睡眠或保证唤醒。', alarms.prepare_bedtime_from_text,
-         dict(wake_date={'type': 'string'}, wake_time={'type': 'string'}, timezone={'type': 'string'},
+         dict(wake_date={'type': 'string'}, wake_time={'type': 'string'},
               no_wake={'type': 'boolean'}), [], 'act'),
         ('cancel_home_bedtime', '撤销本次睡前意图并核对本次 RTC 清理；已提交的挂起无法假装撤回，结果未知时如实说明，保留原闹钟。', alarms.cancel_bedtime, {}, [], 'act'),
         ('restore_home_daily', '本人明确起床或恢复日常时结束晚安，并跳过尚未实际出声的本次叫醒，保留后续周期；已起播仍只能按持续离床或十分钟结束。', alarms.restore_daily_from_text, {}, [], 'write'),

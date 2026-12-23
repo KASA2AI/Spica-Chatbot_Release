@@ -77,6 +77,23 @@ def test_stop_wake_is_async_and_does_not_wait_for_panel_poll(qapp, save_failed):
         window.close()
 
 
+def test_overnight_voice_alarm_and_both_desktop_views_agree(qapp, tmp_path):
+    from datetime import datetime
+    from ui.widgets.alarm_panel import _date_text
+    from ui.widgets.home_status_page import _when
+
+    env = home(tmp_path)
+    env.clock.at = datetime(2026, 9, 20, 23, 58).timestamp()
+    with env.alarms.conversation('overnight', 'desktop', user_text='明天零点五分叫我'):
+        env.alarms.set_from_text(local_time='00:05')
+    due = view(env)['next']['due_at']
+    assert due == datetime(2026, 9, 21, 0, 5).timestamp()
+    assert _date_text(due, env.clock.at) == '明天 周一 00:05'
+    assert _date_text(due, due - 60) == '今天 周一 00:05'
+    assert _when(due) == '09-21 00:05:00'
+    env.alarms.close()
+
+
 def test_desktop_edits_and_voice_refresh_share_actual_next_alarm(qapp, tmp_path):
     from ui.controllers.alarm_controller import AlarmController
     env = home(tmp_path)

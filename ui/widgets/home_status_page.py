@@ -1,15 +1,14 @@
 """Read-only presentation of Home's existing runtime and action receipts."""
 from datetime import datetime
 import time
-from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from spica.local_time import LOCAL
 from ui.widgets.settings_sections import section_form
 
 
-_ZONE = ZoneInfo('Asia/Shanghai')
 _LABELS = {
     'connected': '连接正常', 'starting': '正在连接', 'disconnected': '已断开',
     'unavailable': '当前不可用', 'bridge_offline': '网关离线', 'resumed': '恢复后等待新上报',
@@ -55,7 +54,7 @@ def _reason(value):
 def _when(value):
     if value is None:
         return '无时间记录'
-    return datetime.fromtimestamp(value, _ZONE).strftime('%m-%d %H:%M:%S')
+    return datetime.fromtimestamp(value, LOCAL).strftime('%m-%d %H:%M:%S')
 
 
 def _detected(value):

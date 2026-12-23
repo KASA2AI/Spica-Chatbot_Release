@@ -1,30 +1,37 @@
 """Durable Home schedules, occurrences and command receipts; no biometric storage."""
 from contextlib import contextmanager
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 import hashlib
 import json
 import math
 from pathlib import Path
 import sqlite3
 import uuid
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from spica.local_time import LOCAL
 
 
 class AlarmSchedule(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     local_time: str = Field(pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$')
-    timezone: str
     weekdays: tuple[int, ...] = Field(default=(), max_length=7)
     on_date: date | None = None
     wake_lead_minutes: int = Field(default=5, ge=2, le=120)
     label: str = Field(default='', max_length=80)
     deleted: bool = False
 
+    @model_validator(mode='before')
+    @classmethod
+    def _read_legacy_schedule(cls, value):
+        # A saved clock time now follows the computer, including on older installations.
+        if isinstance(value, dict) and 'timezone' in value:
+            return {k: v for k, v in value.items() if k != 'timezone'}
+        return value
+
     @model_validator(mode='after')
     def valid(self):
-        ZoneInfo(self.timezone)
         if bool(self.weekdays) == (self.on_date is not None):
             raise ValueError('choose a specific date or repeating weekdays')
         if len(set(self.weekdays)) != len(self.weekdays) or any(day not in range(7) for day in self.weekdays):
@@ -36,11 +43,10 @@ class AlarmSchedule(BaseModel):
         if (self.on_date is not None and day != self.on_date
                 or self.on_date is None and day.weekday() not in self.weekdays):
             return None
-        zone = ZoneInfo(self.timezone)
-        local = datetime.combine(day, time.fromisoformat(self.local_time), zone)
+        local = datetime.combine(day, time.fromisoformat(self.local_time), LOCAL)
         # One instance per local date. A skipped DST wall time has no occurrence;
         # the repeated hour uses its first occurrence, never a second alarm.
-        restored = datetime.fromtimestamp(local.timestamp(), zone)
+        restored = datetime.fromtimestamp(local.timestamp(), LOCAL)
         if restored.replace(tzinfo=None) != local.replace(tzinfo=None):
             return None
         return local.timestamp()
@@ -157,7 +163,8 @@ class AlarmStore:
 
     @staticmethod
     def schedule_view(row):
-        return {**json.loads(row['spec']), 'id': row['id'], 'enabled': bool(row['enabled']),
+        spec = AlarmSchedule.model_validate_json(row['spec']).model_dump(mode='json')
+        return {**spec, 'id': row['id'], 'enabled': bool(row['enabled']),
                 'created_at': row['created_at'], 'wake_lead_minutes': 5}
 
     def schedules(self):
@@ -179,7 +186,7 @@ class AlarmStore:
                 continue
             value = dict(value, kind='fixed' if schedule['weekdays'] else 'temporary',
                          label=schedule.get('label', ''),
-                         due_local=datetime.fromtimestamp(value['due_at'], ZoneInfo(schedule['timezone'])).isoformat())
+                         due_local=datetime.fromtimestamp(value['due_at'], LOCAL).isoformat())
             if value['first_sound_at'] is not None and value['state'] not in {'completed', 'cancelled'}:
                 active.append(value)
             elif not schedule.get('deleted') and schedule['enabled'] and value['state'] in {'scheduled', 'preparing'} and value['due_at'] > now:
@@ -191,7 +198,12 @@ class AlarmStore:
                 and v['due_at'] <= now and v['state'] not in {'completed', 'cancelled'}), None)
             if not schedule['weekdays']:
                 spec = AlarmSchedule(**{k: v for k, v in schedule.items() if k in AlarmSchedule.model_fields})
-                schedule['scheduled_for'] = spec.due_on(spec.on_date)
+                own = next((v for v in values if v['id'] == schedule['id'] + ':' + spec.on_date.isoformat()), None)
+                # A one-off alarm retains the instant chosen when it was created.
+                recorded = own.get('original_due_at', own['due_at']) if own else None
+                schedule['scheduled_for'] = spec.due_on(spec.on_date) if recorded is None else recorded
+                if recorded is not None:
+                    schedule['local_time'] = datetime.fromtimestamp(recorded, LOCAL).strftime('%H:%M:%S')
                 schedule['can_enable'] = any(v['schedule_id'] == schedule['id'] and v['due_at'] > now
                     and v['first_sound_at'] is None and (v['state'] in {'scheduled', 'preparing'}
                     or v['state'] == 'cancelled' and v['reason'] == 'schedule_disabled') for v in values)
@@ -203,17 +215,17 @@ class AlarmStore:
             if schedule is None or schedule.get('deleted'):
                 continue
             day = date.fromisoformat(row['day'])
-            base = datetime.combine(day, time.fromisoformat(schedule['local_time']), ZoneInfo(schedule['timezone'])).timestamp()
+            base = datetime.combine(day, time.fromisoformat(schedule['local_time']), LOCAL).timestamp()
             adjustment = json.loads(row['data'])
             identity = row['schedule_id'] + ':' + row['day']
             due = adjustment['due_at'] if adjustment['action'] == 'move' else base
-            if day < datetime.fromtimestamp(now, ZoneInfo(schedule['timezone'])).date() and due <= now:
+            if day < datetime.fromtimestamp(now, LOCAL).date() and due <= now:
                 continue
             if known.get(identity, {}).get('first_sound_at') is not None or known.get(identity, {}).get('state') == 'completed':
                 continue
             adjustments.append(dict(known.get(identity, {}), id=identity, schedule_id=row['schedule_id'],
                 day=row['day'], kind='fixed', due_at=due, original_due_at=base, adjustment=adjustment['action'],
-                due_local=datetime.fromtimestamp(due, ZoneInfo(schedule['timezone'])).isoformat(),
+                due_local=datetime.fromtimestamp(due, LOCAL).isoformat(),
                 effective=bool(schedule['enabled'] and day.weekday() in schedule['weekdays'])))
         return dict(revision=revision, fixed=fixed[0] if len(fixed) == 1 else None,
                     fixed_conflicts=fixed if len(fixed) > 1 else [],
@@ -262,7 +274,7 @@ class AlarmStore:
                          if json.loads(row['spec']).get('weekdays') and not json.loads(row['spec']).get('deleted')]
                 if len(fixed) > 1:
                     raise ValueError('存在多个旧固定安排，请先明确保留哪一个')
-                previous_spec = json.loads(fixed[0]['spec']) if fixed else {'timezone': 'Asia/Shanghai'}
+                previous_spec = json.loads(fixed[0]['spec']) if fixed else {}
                 spec = AlarmSchedule(**dict(previous_spec, **arguments))
                 if not spec.weekdays:
                     raise ValueError('固定闹钟至少选择一个星期')
@@ -282,7 +294,7 @@ class AlarmStore:
                     old_spec = AlarmSchedule.model_validate_json(old['spec'])
                     if old_spec.weekdays or old_spec.deleted:
                         raise ValueError('只能重新设置保留中的临时闹钟')
-                    local_now = datetime.fromtimestamp(now, ZoneInfo(old_spec.timezone))
+                    local_now = datetime.fromtimestamp(now, LOCAL)
                     local_due = datetime.combine(local_now.date(), time.fromisoformat(old_spec.local_time), local_now.tzinfo)
                     if local_due.timestamp() <= now:
                         local_due += timedelta(days=1)
@@ -293,8 +305,8 @@ class AlarmStore:
                     self._reconcile_schedule(db, old['id'], old_spec, now)
                 else:
                     due = self._future_time(arguments['due_at'], now)
-                local = datetime.fromtimestamp(due, ZoneInfo('Asia/Shanghai'))
-                spec = AlarmSchedule(local_time=local.strftime('%H:%M:%S'), timezone='Asia/Shanghai',
+                local = datetime.fromtimestamp(due, LOCAL)
+                spec = AlarmSchedule(local_time=local.strftime('%H:%M:%S'),
                                      on_date=local.date(), label=label)
                 identity = uuid.uuid4().hex
                 db.execute('INSERT INTO schedule VALUES (?,?,?,?,?)',
@@ -317,9 +329,9 @@ class AlarmStore:
                            db.execute('SELECT data FROM occurrence WHERE schedule_id=?', (identity,))):
                         raise ValueError('已经起播的临时闹钟不能改期，请另设一次')
                     due = self._future_time(arguments['due_at'], now)
-                    local = datetime.fromtimestamp(due, ZoneInfo(spec.timezone))
+                    local = datetime.fromtimestamp(due, LOCAL)
                     spec = AlarmSchedule(local_time=local.strftime('%H:%M:%S'), on_date=local.date(),
-                                         timezone=spec.timezone, label=arguments.get('label', spec.label))
+                                         label=arguments.get('label', spec.label))
                     enabled = bool(schedule['enabled'])
                     db.execute('UPDATE schedule SET spec=? WHERE id=?', (spec.model_dump_json(), identity))
                 elif action == 'delete':
@@ -333,7 +345,7 @@ class AlarmStore:
                     if type(enabled) is not bool:
                         raise ValueError('闹钟开关必须为布尔值')
                 db.execute('UPDATE schedule SET enabled=? WHERE id=?', (int(enabled), identity))
-                self._reconcile_schedule(db, identity, spec, now)
+                self._reconcile_schedule(db, identity, spec, now, keep_instant=action == 'set_enabled')
             else:
                 row = db.execute('SELECT data FROM occurrence WHERE id=?', (arguments['instance_id'],)).fetchone()
                 if row is None:
@@ -380,7 +392,7 @@ class AlarmStore:
         db.execute('UPDATE occurrence SET due_at=?,state=?,data=? WHERE id=?',
                    (value['due_at'], value['state'], json.dumps(value), value['id']))
 
-    def _reconcile_schedule(self, db, identity, spec, now, *, force_ids=()):
+    def _reconcile_schedule(self, db, identity, spec, now, *, force_ids=(), keep_instant=False):
         enabled = bool(db.execute('SELECT enabled FROM schedule WHERE id=?', (identity,)).fetchone()[0])
         reversible = {'fixed_rule_changed', 'schedule_disabled', 'owner_skipped', 'plan_time_passed'}
         for row in db.execute('SELECT data FROM occurrence WHERE schedule_id=?', (identity,)).fetchall():
@@ -389,9 +401,12 @@ class AlarmStore:
                 continue
             if value['state'] in {'cancelled', 'paused'} and value['reason'] not in reversible and value['id'] not in force_ids:
                 continue
-            base = spec.due_on(date.fromisoformat(value['day']))
+            if keep_instant and spec.on_date is not None and value['day'] == spec.on_date.isoformat():
+                base = value.get('original_due_at', value['due_at'])
+            else:
+                base = spec.due_on(date.fromisoformat(value['day']))
             override = self._override(db, identity, value['day'])
-            due = override['due_at'] if base is not None and override else base
+            due = override['due_at'] if base is not None and override and override['action'] == 'move' else base
             reason = ('schedule_disabled' if not enabled else 'fixed_rule_changed' if base is None else
                       'owner_skipped' if override and override['action'] == 'skip' else '')
             if not reason and due <= now:
@@ -405,26 +420,97 @@ class AlarmStore:
             else:
                 if due == value['due_at'] and value['state'] in {'scheduled', 'preparing', 'calling'} and value.get('adjustment') == (override['action'] if override else None):
                     continue
-                value.update(due_at=due, scheduled_due_at=due, original_due_at=base,
-                             adjustment=override['action'] if override else None,
-                             wake_at=due-300, camera_at=due, next_speech_at=due, revision=value['revision']+1,
-                             state='scheduled', reason='', level=0, attempt=0)
-                for key in tuple(value):
-                    if key.startswith(('light_', 'startup_', 'output_', 'covered_')) or key in {'preflight', 'joined_at', 'audible_coverage'}:
-                        value.pop(key, None)
+                self._retime(value, due, base, override['action'] if override else None)
             self._write_occurrence(db, value)
 
+    @staticmethod
+    def _retime(value, due, base, adjustment):
+        """Reset preparation for a changed occurrence."""
+        value.update(
+            due_at=due,
+            scheduled_due_at=due,
+            original_due_at=base,
+            adjustment=adjustment,
+            wake_at=due - 300,
+            camera_at=due,
+            next_speech_at=due,
+            revision=value['revision'] + 1,
+            state='scheduled',
+            reason='',
+            level=0,
+            attempt=0,
+        )
+        for key in tuple(value):
+            if (
+                key.startswith(('light_', 'startup_', 'output_', 'covered_'))
+                or key in {'preflight', 'joined_at', 'audible_coverage', 'rescheduled'}
+            ):
+                value.pop(key, None)
+
+    def _realign(self, db, now):
+        """Recalculate unstarted repeats. Preserve manual changes and one-off instants."""
+        if not self._drifted(db):
+            return 0  # the usual case: read only, no write lock taken
+
+        db.execute('BEGIN IMMEDIATE')
+        drifted = self._drifted(db)  # again under the write lock, so a concurrent edit is never overwritten
+        for value, base in drifted:
+            if base is None or base <= now:
+                value.update(
+                    state='cancelled',
+                    reason='fixed_rule_changed' if base is None else 'plan_time_passed',
+                    revision=value['revision'] + 1,
+                )
+            else:
+                self._retime(value, base, base, None)
+
+            self._write_occurrence(db, value)
+
+        if drifted:
+            db.execute('UPDATE alarm_plan_revision SET revision=revision+1 WHERE id=1')
+
+        return len(drifted)
+
+    def _drifted(self, db):
+        """Return unstarted repeats that need a new instant on this computer."""
+        found = []
+        for row in db.execute('SELECT * FROM schedule WHERE enabled=1').fetchall():
+            spec = AlarmSchedule.model_validate_json(row['spec'])
+            if spec.deleted or not spec.weekdays:
+                continue
+
+            for occurrence in db.execute(
+                "SELECT data FROM occurrence WHERE schedule_id=? AND state IN ('scheduled','preparing')", (row['id'],)
+            ).fetchall():
+                value = json.loads(occurrence['data'])
+                if (
+                    value['first_sound_at'] is not None
+                    or value['state'] not in {'scheduled', 'preparing'}
+                    or value.get('rescheduled')
+                    or self._override(db, row['id'], value['day'])
+                ):
+                    continue
+
+                base = spec.due_on(date.fromisoformat(value['day']))
+                if base != value['due_at']:
+                    found.append((value, base))
+
+        return found
+
     def materialize(self, now, *, skip_past_schedule=None):
-        """Keep the full near-term date targets and the next scheduled date."""
+        """Keep the full near-term date targets and the next scheduled date; returns how many were re-timed."""
         with self.db() as db:
+            realigned = self._realign(db, now)
             self._materialize(db, now, skip_past_schedule=skip_past_schedule)
+
+        return realigned
 
     def _materialize(self, db, now, *, skip_past_schedule=None):
         for row in db.execute('SELECT * FROM schedule WHERE enabled=1').fetchall():
             spec = AlarmSchedule.model_validate_json(row['spec'])
             if spec.deleted:
                 continue
-            today = datetime.fromtimestamp(now, ZoneInfo(spec.timezone)).date()
+            today = datetime.fromtimestamp(now, LOCAL).date()
             skips = db.execute('SELECT COUNT(*) FROM alarm_override WHERE schedule_id=?', (row['id'],)).fetchone()[0]
             days = (spec.on_date,) if spec.on_date is not None else (today + timedelta(days=offset) for offset in range(9+7*skips))
             for day in days:
@@ -544,10 +630,9 @@ class AlarmStore:
         with self.db() as db:
             rows = db.execute('SELECT data FROM occurrence ORDER BY due_at DESC LIMIT 30').fetchall()
         schedules = self.schedules()
-        zones = {value['id']: ZoneInfo(value['timezone']) for value in schedules}
         instances = [json.loads(row['data']) for row in rows]
         for value in instances:
-            value['due_local'] = datetime.fromtimestamp(value['due_at'], zones[value['schedule_id']]).isoformat(timespec='seconds')
+            value['due_local'] = datetime.fromtimestamp(value['due_at'], LOCAL).isoformat(timespec='seconds')
         return dict(schedules=schedules, instances=instances, bedtime=self.bedtime())
 
     def bedtime(self):

@@ -59,7 +59,7 @@ python -X utf8 webui_qt.py
 <a id="import"></a>
 ## 2. 使用现成角色与样式
 
-1. 下载[角色资源包](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6)，提取码 **`j2u6`**，先解压 ZIP。
+1. 选用[静态示例](../Desktop-Packs/Characters/Examples/static/)，或先解压自己的角色包。
 2. 齿轮设置 → **导入角色文件夹** → 选择直接包含 `meta.json` 的目录。
 3. 需要配套对话框时，在样式区另外导入直接包含 `style.json` 的目录。
 4. 等待导入成功 → **重启程序**。角色与样式独立选择，都在重启后生效。
@@ -239,7 +239,7 @@ Windows 和 Linux 使用同一命令；不支持 CUDA 的设备可将 `cuda` 改
 
 1. 安装主环境的 `docs/requirements/requirements-stt.txt`，不需要运行上面的本地安装脚本。
 2. 在应用设置中填写并保存 **百炼语音识别 API Key**。
-3. 选择 **百炼 Qwen 云端**，按密钥所属服务地域选择北京或新加坡。
+3. 选择云端识别，填写服务商为账号提供的百炼端点。
 4. 保持云端模型 `qwen3-asr-flash`，保存应用设置，然后重启。
 
 云端模式会将有效录音发送到所选百炼服务，可能产生服务商费用；不加载本地识别模型。

@@ -105,3 +105,14 @@ TensorrtExecutionProvider_*.onnx
 !/Desktop-Packs/Characters/Examples/**
 /Desktop-Packs/*.zip
 /Desktop-Packs/*.zip.part
+
+# Runtime backups, logs and local credentials
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.*
+*.log
+/spica_data/backup_*/
+/artifacts/*/build_report.json
+/artifacts/tts_slim/base/weight.json

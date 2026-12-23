@@ -126,7 +126,7 @@ class AlarmController(QObject):
                 self._notice = 'Home 叫醒功能当前关闭，已保存的安排暂不执行。'
             elif self._snapshot.get('error'):
                 self._notice = 'Home 当前不可执行：' + self._snapshot['error']
-            self.panel.status.setText(self._notice or '北京时间 · 语音可调整未来 24 小时内的这一次')
+            self.panel.status.setText(self._notice or '本机时间 · 语音可调整未来 24 小时内的这一次')
         else:
             self._notice = result['error']
             if self._writing and result.get('unknown'):

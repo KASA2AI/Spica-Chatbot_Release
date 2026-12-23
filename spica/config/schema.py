@@ -376,7 +376,7 @@ class SttConfig(BaseModel):
         except ValueError:
             valid = False
         if not valid:
-            raise ValueError("云端识别地址须为百炼北京或新加坡的 HTTPS compatible-mode/v1 地址。")
+            raise ValueError("云端识别需要有效的百炼 HTTPS 服务地址。")
         return value
 
     @field_validator("cloud_model")

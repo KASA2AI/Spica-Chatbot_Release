@@ -104,8 +104,8 @@ def test_interlocutor_edit_does_not_change_the_running_conversation(window, qapp
 
     # Editing within a name must preserve spaces and the caret; an empty draft
     # must remain editable rather than being replaced with the default name.
-    QTest.keyClicks(field, " San")
-    assert field.text() == "Ren San"
+    QTest.keyClicks(field, " Lee")
+    assert field.text() == "Ren Lee"
     assert window.interlocutor_name == "kasa"
     field.selectAll()
     QTest.keyClick(field, Qt.Key.Key_Backspace)

@@ -4,8 +4,8 @@ from datetime import datetime
 import json
 import logging
 import time
-from zoneinfo import ZoneInfo
 
+from spica.local_time import LOCAL
 from spica.core.proactive import ProactiveTurnRequest, PreparedProactiveTurnRequest
 from spica.ports.memory import MemoryScope
 from spica.ports.conversation import MaterialHint, BusinessEventBinding
@@ -41,7 +41,7 @@ class HomeGreetings:
         self._closed = False
 
     def _window(self, at=None):
-        value = datetime.fromtimestamp(self.wall_clock() if at is None else at, ZoneInfo('Asia/Shanghai'))
+        value = datetime.fromtimestamp(self.wall_clock() if at is None else at, LOCAL)
         minute = value.hour*60+value.minute
         return value.date().isoformat(), value.weekday() < 5 and 515 <= minute < 540, value.replace(hour=9, minute=0, second=0, microsecond=0).timestamp()
 

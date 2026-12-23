@@ -4,7 +4,7 @@
 
 **住在桌面上的语音角色伙伴。** 透明立绘、实时聊天、galgame 陪玩、一起看番和唱歌，也可以换成你自己的角色、声线与对话框。
 
-[主页与演示](https://www.acgkasa.me/) · [配置与自定义教程](docs/README.md) · [角色资源包](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6)
+[配置与自定义教程](docs/README.md)
 
 ## ✨ 功能
 
@@ -20,11 +20,9 @@
 
 ## 🚀 开始使用
 
-准备 **Python 3.11、Git、Conda**；语音与重型功能建议使用 NVIDIA GPU。
+在项目根目录打开终端，准备 **Python 3.11、Git、Conda**。语音与重型功能建议使用 NVIDIA GPU。
 
 ```bash
-git clone https://github.com/KASA2AI/Spica-Chatbot_Release.git
-cd Spica-Chatbot_Release
 conda create -n spica python=3.11 -y
 conda activate spica
 python -m pip install --upgrade pip
@@ -53,9 +51,9 @@ python -X utf8 webui_qt.py
 
 Windows 也可使用 `powershell -ExecutionPolicy Bypass -File .\scripts\windows\run_spica.ps1`；默认 Conda 环境为 `spica`。
 
-## 📦 角色与对话框下载
+## 📦 角色与对话框
 
-[百度网盘角色资源包](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6) · 提取码：**`j2u6`**
+试用[示例角色](Desktop-Packs/Characters/Examples/)和[内置样式](Desktop-Packs/Dialogue-Styles/)，也可以导入自己的资源包。
 
 下载后先解压。建议角色源包放在 `Desktop-Packs/Characters/`，样式放在 `Desktop-Packs/Dialogue-Styles/`。设置里分别导入含 `meta.json` 的角色文件夹、含 `style.json` 的样式文件夹，再点击 **重启程序**。
 

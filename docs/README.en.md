@@ -59,7 +59,7 @@ Send a message and check for a text reply. Subtitle language is `zh` for Chinese
 <a id="import"></a>
 ## 2. Use an existing character and style
 
-1. Download the [character asset pack](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6), code **`j2u6`**, and extract the ZIP.
+1. Select the [static example](../Desktop-Packs/Characters/Examples/static/) or extract your own character pack.
 2. Open the gear settings → **导入角色文件夹** → select the folder directly containing `meta.json`.
 3. Import a matching dialogue style separately, selecting its folder containing `style.json`.
 4. Wait for import to finish, then click **重启程序** (Restart). Character and style selections are independent and apply after restart.

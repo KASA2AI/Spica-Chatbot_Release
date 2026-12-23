@@ -136,26 +136,12 @@ copy_directory_skeleton "${THIRD_PARTY_DIR}"
 mkdir -p "${TMP_DIR_REAL}/${GENERATED_VOICE_DIR}"
 mkdir -p "${TMP_DIR_REAL}/${GENERATED_SONG_DIR}"
 
-if [[ -f "${PROJECT_ROOT}/xiaosan.env" ]]; then
-  awk '
-    /^[[:space:]]*$/ { print; next }
-    {
-      eq = index($0, "=")
-      if (eq == 0) {
-        print $0
-      } else {
-        print substr($0, 1, eq)
-      }
-    }
-  ' "${PROJECT_ROOT}/xiaosan.env" > "${TMP_DIR_REAL}/xiaosan.env"
-else
-  {
-    printf "# Fill these values before running Spica Chatbot.\n"
-    printf "OPENAI_API_KEY=\n"
-    printf "OPENAI_BASE_URL=\n"
-    printf "MODEL=\n"
-  } > "${TMP_DIR_REAL}/xiaosan.env"
-fi
+# Generate the public template without reading private settings or comments.
+cat > "${TMP_DIR_REAL}/xiaosan.env" <<'ENV'
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+MODEL=
+ENV
 
 if [[ -e "${RELEASE_DIR_REAL}/.git" ]]; then
   mv "${RELEASE_DIR_REAL}/.git" "${TMP_DIR_REAL}/.git"

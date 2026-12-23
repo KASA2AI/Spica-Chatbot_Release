@@ -2,13 +2,12 @@
 from datetime import date, datetime, time, timedelta
 import math
 import re
-from zoneinfo import ZoneInfo
 
-HOME_ZONE = ZoneInfo('Asia/Shanghai')
+from spica.local_time import LOCAL
 
 
 def spoken_day(text, requested_at, on_date=None):
-    today = datetime.fromtimestamp(requested_at, HOME_ZONE).date()
+    today = datetime.fromtimestamp(requested_at, LOCAL).date()
     implied = None
     for words, offset in ((('后天',), 2), (('明天', '明早', '明晚'), 1), (('今天', '今晚', '今早'), 0)):
         if any(word in text for word in words):
@@ -21,7 +20,7 @@ def spoken_day(text, requested_at, on_date=None):
 
 
 def spoken_due(*, text, requested_at, now, local_time=None, on_date=None, after_minutes=None):
-    reference = datetime.fromtimestamp(requested_at, HOME_ZONE)
+    reference = datetime.fromtimestamp(requested_at, LOCAL)
     if after_minutes is not None:
         if local_time is not None or on_date is not None:
             raise ValueError('请指定一个叫醒时刻或一段时长，不要混用')
@@ -33,9 +32,9 @@ def spoken_due(*, text, requested_at, now, local_time=None, on_date=None, after_
             raise ValueError('请明确上午／晚上及具体叫醒时间')
         selected = spoken_day(text, requested_at, on_date)
         day = selected or reference.date()
-        due = datetime.combine(day, time.fromisoformat(local_time), HOME_ZONE).timestamp()
+        due = datetime.combine(day, time.fromisoformat(local_time), LOCAL).timestamp()
         if due <= requested_at and selected is None:
-            due = datetime.combine(day + timedelta(days=1), time.fromisoformat(local_time), HOME_ZONE).timestamp()
+            due = datetime.combine(day + timedelta(days=1), time.fromisoformat(local_time), LOCAL).timestamp()
     if due <= now:
         raise ValueError('这个叫醒时刻已经过去，未顺延或补响')
     if due > requested_at + 86400:
@@ -44,7 +43,7 @@ def spoken_due(*, text, requested_at, now, local_time=None, on_date=None, after_
 
 
 def set_command(plan, *, due, text, latest, after_minutes=None, additional=False, label=''):
-    day = datetime.fromtimestamp(due, HOME_ZONE).date().isoformat()
+    day = datetime.fromtimestamp(due, LOCAL).date().isoformat()
     separate = additional or after_minutes is not None or any(word in text for word in ('另外', '再加', '新增', '另加'))
     fixed = plan['fixed']
     if not separate and plan.get('fixed_conflicts'):
@@ -72,10 +71,10 @@ def adjustment_target(plan, *, action, instance_id, on_date, text, requested_at,
         candidates = ([plan['next']] if plan['next'] else []) if any(
             word in text for word in ('下一次', '下一个', '最近', '这次')) else plan['upcoming'] + plan['active']
     if selected_day is not None:
-        candidates = [v for v in candidates if datetime.fromtimestamp(v['due_at'], HOME_ZONE).date() == selected_day
+        candidates = [v for v in candidates if datetime.fromtimestamp(v['due_at'], LOCAL).date() == selected_day
                       or v['kind'] == 'fixed' and v['day'] == selected_day.isoformat()]
     if len(candidates) > 1:
-        times = '、'.join(datetime.fromtimestamp(v['due_at'], HOME_ZONE).strftime('%H:%M') for v in candidates)
+        times = '、'.join(datetime.fromtimestamp(v['due_at'], LOCAL).strftime('%H:%M') for v in candidates)
         raise ValueError('有多个叫醒安排（'+times+'），请明确要修改或跳过哪一个')
     if not candidates:
         raise ValueError('没有找到对应的叫醒安排，请先查询')

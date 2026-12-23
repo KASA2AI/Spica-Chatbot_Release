@@ -1,5 +1,6 @@
 """RTC/suspend and legacy shutdown-cleanup contracts use temporary files and a controlled logind adapter."""
 import json
+from datetime import datetime
 import threading
 import time
 from types import SimpleNamespace
@@ -567,7 +568,7 @@ def test_bedtime_under_five_minutes_keeps_original_alarm_and_stays_up(tmp_path):
         result = env.alarms.prepare_bedtime()
     assert result['state'] == 'morning_preparation'
     assert result['instance_id'] == current(env)['id']
-    assert result['wake_datetime'] == '2026-09-18T08:30:00+08:00'
+    assert result['wake_datetime'] == datetime.fromisoformat('2026-09-18T08:30:00').astimezone().isoformat()
     assert not logind.calls and rtc.read_text() == '0'
     env.alarms.close()
 

@@ -31,7 +31,7 @@ class Draft:
 
 
 def setup(tmp_path, at='08:35:00'):
-    clock = [datetime.fromisoformat('2026-09-18T'+at+'+08:00').timestamp(), 1000.]
+    clock = [datetime.fromisoformat('2026-09-18T'+at).timestamp(), 1000.]
     state = SimpleNamespace(allowed=True, desktop=True, busy=False, role='spica')
     drafts, proposed, cancelled = [], [], []
     store = AlarmStore(tmp_path/'home.sqlite3')

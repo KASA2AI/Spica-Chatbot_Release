@@ -4,7 +4,7 @@
 
 **デスクトップに暮らす音声キャラクター。** 透明な立ち絵との会話、ギャルゲーの付き添い、アニメ視聴、歌唱に対応。自分のキャラクター、声、会話ウィンドウに着せ替えられます。
 
-[公式サイト・デモ](https://www.acgkasa.me/) · [設定・カスタマイズ](docs/README.ja.md) · [キャラクター素材](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6)
+[設定・カスタマイズ](docs/README.ja.md)
 
 ## ✨ 機能
 
@@ -18,11 +18,9 @@ Windows / Linux 向けのデスクトップ専用版です。音声認識はロ�
 
 ## 🚀 はじめる
 
-**Python 3.11、Git、Conda** を用意します。音声などの重い機能には NVIDIA GPU を推奨します。
+プロジェクトのルートで端末を開き、**Python 3.11、Git、Conda** を用意します。音声などの重い機能には NVIDIA GPU を推奨します。
 
 ```bash
-git clone https://github.com/KASA2AI/Spica-Chatbot_Release.git
-cd Spica-Chatbot_Release
 conda create -n spica python=3.11 -y
 conda activate spica
 python -m pip install --upgrade pip
@@ -40,9 +38,9 @@ python -X utf8 webui_qt.py
 
 Windows では `powershell -ExecutionPolicy Bypass -File .\scripts\windows\run_spica.ps1` も利用できます。既定の Conda 環境は `spica` です。
 
-## 📦 キャラクターとスタイルのダウンロード
+## 📦 キャラクターとスタイル
 
-[百度網盤のキャラクター素材パック](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6) · 抽出コード：**`j2u6`**
+[サンプルキャラクター](Desktop-Packs/Characters/Examples/)と[同梱スタイル](Desktop-Packs/Dialogue-Styles/)を試すか、手持ちの素材を読み込みます。
 
 ZIP は先に展開します。キャラクターは `Desktop-Packs/Characters/`、スタイルは `Desktop-Packs/Dialogue-Styles/` に置くと整理できます。設定から `meta.json` を含むキャラクターフォルダーと `style.json` を含むスタイルフォルダーを別々に読み込み、**重启程序**（再起動）を押します。
 
@@ -51,7 +49,7 @@ ZIP は先に展開します。キャラクターは `Desktop-Packs/Characters/`
 ## 📖 ドキュメント
 
 - [設定・カスタマイズ](docs/README.ja.md)：起動、カード、声、動く立ち絵、会話スタイル。
-- [キャラクター形式リファレンス](docs/CHARACTER_PACKS.md) · [会話スタイルリファレンス](docs/DIALOGUE_STYLES.md) — 中国語。
+- [キャラクター形式リファレンス](docs/CHARACTER_PACKS.md) · [会話スタイルリファレンス](docs/DIALOGUE_STYLES.md) （zh）
 - [依存リスト](docs/requirements/)：基本、GPU、音声、オプション機能。
 
 ## ライセンス

@@ -13,6 +13,7 @@ import time
 
 from spica.home.alarm_speech import wake_finished_directive, wake_speech, wake_event
 from spica.home.alarm_store import AlarmSchedule, AlarmStore
+from spica.local_time import LOCAL
 from spica.home.models import RoomObservation
 from spica.home.wake_run import WakeReaction, WakeRun
 
@@ -231,11 +232,11 @@ class HomeAlarms:
         if self._closed or self.error:
             raise RuntimeError('Home 叫醒当前不可用：' + (self.error or '已停止'))
 
-    def create(self, *, local_time, timezone, weekdays=(), on_date=None, wake_lead_minutes=5):
+    def create(self, *, local_time, weekdays=(), on_date=None, wake_lead_minutes=5):
         origin = self._require_origin()
         if wake_lead_minutes != 5:
             raise ValueError('当前晚安策略固定提前五分钟恢复主机')
-        spec = AlarmSchedule(local_time=local_time, timezone=timezone, weekdays=tuple(weekdays), on_date=on_date,
+        spec = AlarmSchedule(local_time=local_time, weekdays=tuple(weekdays), on_date=on_date,
                              wake_lead_minutes=wake_lead_minutes)
         if spec.on_date is not None:
             due = spec.due_on(spec.on_date)
@@ -244,7 +245,8 @@ class HomeAlarms:
         with self._state_change():
             self._require_running()
             result = self.store.create(spec, request_id=origin[0], origin=origin[1], now=self.wall_clock())
-            self._refresh()
+            self._reload_instances()
+            self._apply_bedtime_time_override()
             self._reconcile_bedtime()
             return dict(schedule=result, execution_enabled=self.config.wake.enabled,
                         vision_thresholds_configured=self.config.wake.leave_bed_seconds is not None)
@@ -370,21 +372,7 @@ class HomeAlarms:
             finally:
                 for value in started:
                     self.store.save(value)
-            values = {value['id']: value for value in self.store.active()}
-            values.update({identity: self.store.get(identity) for identity in self.instances})
-            for value in values.values():
-                current = self.instances.get(value['id'])
-                if current is None:
-                    self.instances[value['id']] = value
-                elif current['first_sound_at'] is None and value['revision'] != current['revision']:
-                    if value['due_at'] != current['due_at']:
-                        run = self._runs.get(value['id'])
-                        if run is not None:
-                            run.due_mono = None
-                    self.instances[value['id']] = value
-                    self._observations.pop(value['id'], None)
-                    self._outputs.pop(value['id'], None)
-            self._release_changed_groups()
+            self._reload_instances()
             self._reconcile_bedtime(reply_request=(origin[0], origin[3]) if wait_for_reply else None)
             return self.plan()
 
@@ -447,10 +435,30 @@ class HomeAlarms:
                 action, arguments = 'set_enabled', dict(schedule_id=target['schedule_id'], enabled=False)
             return self._manage(action=action, arguments=arguments, request_key=key, wait_for_reply=True)
 
+    def _reload_instances(self):
+        values = {value['id']: value for value in self.store.active()}
+        values.update({identity: self.store.get(identity) for identity in self.instances})
+        for value in values.values():
+            current = self.instances.get(value['id'])
+            if current is None:
+                self.instances[value['id']] = value
+            elif current['first_sound_at'] is None and value['revision'] != current['revision']:
+                if value['due_at'] != current['due_at']:
+                    run = self._runs.get(value['id'])
+                    if run is not None:
+                        run.due_mono = None
+                self.instances[value['id']] = value
+                self._observations.pop(value['id'], None)
+                self._outputs.pop(value['id'], None)
+        self._release_changed_groups()
+
     def _refresh(self):
-        self.store.materialize(self.wall_clock())
-        for value in self.store.active():
-            self.instances.setdefault(value['id'], value)
+        if self.store.materialize(self.wall_clock()):
+            self._reload_instances()
+            self._reconcile_bedtime()
+        else:
+            for value in self.store.active():
+                self.instances.setdefault(value['id'], value)
         self._apply_bedtime_time_override()
         self._last_materialized = self.clock()
 
@@ -1238,7 +1246,7 @@ class HomeAlarms:
                 last_execution=dict(latest) if latest is not None else None,
                 bedtime=dict(self.bedtime.intent) if self.bedtime and self.bedtime.intent else None)
 
-    def prepare_bedtime_from_text(self, *, wake_date=None, wake_time=None, timezone='Asia/Shanghai', no_wake=False):
+    def prepare_bedtime_from_text(self, *, wake_date=None, wake_time=None, no_wake=False):
         origin = self._require_origin()
         text = origin[2].strip()
         sleep_request = bool(re.search(
@@ -1262,8 +1270,6 @@ class HomeAlarms:
             raise ValueError('叫醒尚未结束，不能开始新的晚安')
         plan = None
         if wake_date is not None:
-            if timezone != 'Asia/Shanghai':
-                raise ValueError('请按家庭时区 Asia/Shanghai 指定叫醒时间')
             plan = self.set_from_text(local_time=wake_time, on_date=wake_date)
         result = self.prepare_bedtime(no_wake=no_wake)
         if plan is not None:
@@ -1341,8 +1347,7 @@ class HomeAlarms:
                     stay_awake=stay_awake, wake_readiness=self._readiness() if value is not None else None)
             if value is not None:
                 from datetime import datetime
-                from zoneinfo import ZoneInfo
-                result['wake_datetime'] = datetime.fromtimestamp(value['due_at'], ZoneInfo('Asia/Shanghai')).isoformat()
+                result['wake_datetime'] = datetime.fromtimestamp(value['due_at'], LOCAL).isoformat()
             result['ask_wake_time'] = result['state'] == 'awaiting_alarm'
             return result
 

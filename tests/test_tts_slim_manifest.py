@@ -308,7 +308,7 @@ class BuildReportTest(unittest.TestCase):
             },
             {  # inp_refs entry: schema carries it with category + sha256 (real build fills sha)
                 "category": "character_inp_refs",
-                "source": "/home/x/spica_data/voice/happy/refs/r1.wav",
+                "source": "/tmp/fixture/spica_data/voice/happy/refs/r1.wav",
                 "target": "characters/spcia/reference/happy/refs/r1.wav",
                 "size_bytes": 549646,
                 "sha256": "def456",

@@ -14,7 +14,7 @@ from spica.home.models import RoomObservation, TrackedPerson
 
 class Clock:
     def __init__(self):
-        self.at = datetime.fromisoformat('2026-09-18T08:28:50+08:00').timestamp()
+        self.at = datetime.fromisoformat('2026-09-18T08:28:50').timestamp()
         self.mono = 1000.
     def advance(self, seconds):
         self.at += seconds
@@ -65,7 +65,7 @@ def setup(tmp_path, *, daily=True, at=None):
                   clock=lambda: clock.mono, wall_clock=lambda: clock.at)
     alarms = HomeAlarms(config, store, **kwargs)
     with alarms.conversation('create', 'owner'):
-        schedule = alarms.create(local_time='08:30', timezone='Asia/Shanghai', weekdays=[0,1,2,3,4])
+        schedule = alarms.create(local_time='08:30', weekdays=[0,1,2,3,4])
     return SimpleNamespace(clock=clock, speech=speech, role=role, config=config, store=store,
                            alarms=alarms, kwargs=kwargs, schedule=schedule)
 
@@ -619,7 +619,7 @@ def test_volume_ramps_for_three_minutes_even_when_vision_is_unknown(tmp_path):
     assert volumes == sorted(volumes) and max(volumes) <= .95
     first = current(env)['first_sound_at']
     for request, _ in env.speech.calls:
-        seconds = request.due_at-(1000+first-datetime.fromisoformat('2026-09-18T08:28:50+08:00').timestamp())
+        seconds = request.due_at-(1000+first-datetime.fromisoformat('2026-09-18T08:28:50').timestamp())
         if 0 <= seconds < 180:
             assert request.volume < .95
         assert request.response_window_seconds == 8
@@ -1067,7 +1067,7 @@ def test_each_alarm_collects_its_own_region_evidence_after_its_due_time(tmp_path
     env = setup(tmp_path)
     first = current(env)
     with env.alarms.conversation('second-alarm', 'owner'):
-        env.alarms.create(local_time='08:31', timezone='Asia/Shanghai', weekdays=[0,1,2,3,4])
+        env.alarms.create(local_time='08:31', weekdays=[0,1,2,3,4])
     second = min((v for v in env.alarms.instances.values() if v['due_at'] > first['due_at']), key=lambda v:v['due_at'])
     drive(env, 76, location='desk')
     assert first['state'] == 'completed'
@@ -1111,10 +1111,10 @@ def test_explicit_bedtime_time_skips_earlier_occurrence_but_preserves_periodic_s
     env.alarms.bedtime = HomeBedtime(env.config, env.store, adapter,
         clock=lambda:env.clock.mono, wall_clock=lambda:env.clock.at)
     with env.alarms.conversation('explicit-0900', 'owner', want_audio=False):
-        created = env.alarms.create(local_time='09:00', timezone='Asia/Shanghai', on_date='2026-09-18')
+        created = env.alarms.create(local_time='09:00', on_date='2026-09-18')
         chosen = next(value for value in env.alarms.instances.values() if value['schedule_id'] == created['schedule']['id'])
         result = env.alarms.prepare_bedtime(instance_id=chosen['id'], reply_required=False)
-    assert result['wake_datetime'].endswith('09:00:00+08:00')
+    assert result['wake_datetime'] == datetime(2026, 9, 18, 9).astimezone().isoformat()
     assert earlier['state'] == 'cancelled' and chosen['state'] == 'scheduled'
     drive(env, 100, location='bed')
     assert not env.speech.calls
@@ -1143,7 +1143,7 @@ def test_explicit_skip_before_first_sound_works_without_a_bedtime_intent(tmp_pat
     from spica.home.tools import register_home_tools
     env = setup(tmp_path)
     with env.alarms.conversation('later-alarm', 'owner'):
-        env.alarms.create(local_time='09:00', timezone='Asia/Shanghai', on_date='2026-09-18')
+        env.alarms.create(local_time='09:00', on_date='2026-09-18')
     drive(env, elapsed, finish=False)
     proposals = len(env.speech.calls)
     registry = CapabilityRegistry()
@@ -1163,7 +1163,7 @@ def test_explicit_skip_before_first_sound_works_without_a_bedtime_intent(tmp_pat
 @pytest.mark.parametrize('completed', [False, True])
 def test_restore_daily_never_skips_a_future_sleep_alarm(tmp_path, completed):
     # A weekday followed by another weekday makes the next occurrence <24h away.
-    env = setup(tmp_path, at='2026-09-21T08:28:50+08:00')
+    env = setup(tmp_path, at='2026-09-21T08:28:50')
     if completed:
         drive(env, 78)
         drive(env, 6, location='outside')
@@ -1198,7 +1198,7 @@ def test_restore_daily_tool_requires_affirmative_request(tmp_path, text):
 def test_early_restore_only_skips_the_live_bedtime_binding(tmp_path):
     from spica.home.bedtime import HomeBedtime
     from test_home_bedtime import power, settle
-    env = setup(tmp_path, at='2026-09-21T05:00:00+08:00')
+    env = setup(tmp_path, at='2026-09-21T05:00:00')
     adapter, _, _ = power(tmp_path)
     env.alarms.bedtime = HomeBedtime(env.config, env.store, adapter,
         clock=lambda: env.clock.mono, wall_clock=lambda: env.clock.at)

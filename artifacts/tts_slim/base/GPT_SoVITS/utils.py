@@ -354,8 +354,4 @@ class HParams:
 
 
 if __name__ == "__main__":
-    print(
-        load_wav_to_torch(
-            "/home/fish/wenetspeech/dataset_vq/Y0000022499_wHFSeHEx9CM/S00261.flac",
-        )
-    )
+    print(load_wav_to_torch(sys.argv[1]))

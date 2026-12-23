@@ -54,12 +54,12 @@ python -c "from pathlib import Path; from spica.host.character_packages import i
 python -X utf8 webui_qt.py
 ```
 
-入力に文字で返答があれば成功です。字幕は `zh` が中国語、`ja` が日本語で、音声言語の切り替えではありません。普通のマイクは `mic_backend: generic` を使います。キーは `xiaosan.env` に置き、古い環境変数 `MODEL`、`OPENAI_BASE_URL`、`SPICA_USER_NAME` の競合値は取り除きます。
+入力に文字で返答があれば成功です。字幕は `zh` が「zh」、`ja` が日本語で、音声言語の切り替えではありません。普通のマイクは `mic_backend: generic` を使います。キーは `xiaosan.env` に置き、古い環境変数 `MODEL`、`OPENAI_BASE_URL`、`SPICA_USER_NAME` の競合値は取り除きます。
 
 <a id="import"></a>
 ## 2. 既存のキャラクターとスタイルを使う
 
-1. [キャラクター素材パック](https://pan.baidu.com/s/1RDoz_iRvFJdB71Aia3EPaw?pwd=j2u6)をダウンロードし、コード **`j2u6`** で ZIP を展開します。
+1. [静止画サンプル](../Desktop-Packs/Characters/Examples/static/)を選ぶか、手持ちのキャラクターパックを展開します。
 2. 歯車の設定 → **导入角色文件夹** → `meta.json` を直接含むフォルダーを選びます。
 3. 会話スタイルは別に、`style.json` を含むフォルダーを読み込みます。
 4. 完了後、**重启程序**（再起動）を押します。キャラクターとスタイルは独立して選択し、再起動後に反映されます。

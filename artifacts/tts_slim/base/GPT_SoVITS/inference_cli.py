@@ -66,58 +66,21 @@ def synthesize(
 
 
 def main():
-    # parser = argparse.ArgumentParser(description="GPT-SoVITS Command Line Tool")
-    # parser.add_argument("--gpt_model", required=True, help="Path to the GPT model file")
-    # parser.add_argument("--sovits_model", required=True, help="Path to the SoVITS model file")
-    # parser.add_argument("--ref_audio", required=True, help="Path to the reference audio file")
-    # parser.add_argument("--ref_text", required=True, help="Path to the reference text file")
-    # parser.add_argument(
-    #     "--ref_language", required=True, choices=["中文", "英文", "日文"], help="Language of the reference audio"
-    # )
-    # parser.add_argument("--target_text", required=True, help="Path to the target text file")
-    # parser.add_argument(
-    #     "--target_language",
-    #     required=True,
-    #     choices=["中文", "英文", "日文", "中英混合", "日英混合", "多语种混合"],
-    #     help="Language of the target text",
-    # )
-    # parser.add_argument("--output_path", required=True, help="Path to the output directory")
-    # parser.add_argument("--inp_refs", help="Path to folder containing reference audio files")  # 新增参数
-    # parser.add_argument("--how_to_cut", help="how to cut")  # 新增参数
-    #
-    # args = parser.parse_args()
-
-    GPT_MODEL = r"/home/san/ai_code/Spica-Chatbot/GPT-SoVITS-v2pro-20250604-nvidia50/GPT_weights_v2ProPlus/spcia-e25.ckpt"
-    SOVITS_MODEL = r"/home/san/ai_code/Spica-Chatbot/GPT-SoVITS-v2pro-20250604-nvidia50/SoVITS_weights_v2ProPlus/spcia_e12_s1932.pth"
-    REF_AUDIO = r"/home/san/ai_code/Spica-Chatbot/spica_data/egg1/あそこは風の一族が封じた厄災の力が残ってるわ.wav"
-    REF_TEXT = "あそこは風の一族が封じた厄災の力が残ってるわ"
-    REF_LANGUAGE = "日文"
-    TARGET_TEXT = "本メールを受信されたメールアドレスと、ログイン時のアカウントに登録されているメールアドレスが別のものですとクーポンが確認できない場合がございます。複数のアカウントをお持ちでないかご確認ください。"
-    TARGET_LANGUAGE = "日文"
-    OUTPUT_PATH = r"/home/san/ai_code/Spica-Chatbot/output_wav_test"
-    inp_refs = r"/home/san/ai_code/Spica-Chatbot/spica_data/egg1/refs"
-    # synthesize(
-    #     args.gpt_model,
-    #     args.sovits_model,
-    #     args.ref_audio,
-    #     args.ref_text,
-    #     args.ref_language,
-    #     args.target_text,
-    #     args.target_language,
-    #     args.output_path,
-    #     args.inp_refs,
-    #     args.how_to_cut,
-    # )
+    parser = argparse.ArgumentParser(description="GPT-SoVITS synthesis")
+    parser.add_argument("--gpt_model", required=True)
+    parser.add_argument("--sovits_model", required=True)
+    parser.add_argument("--ref_audio", required=True)
+    parser.add_argument("--ref_text", required=True)
+    parser.add_argument("--ref_language", required=True)
+    parser.add_argument("--target_text", required=True)
+    parser.add_argument("--target_language", required=True)
+    parser.add_argument("--output_path", required=True, help="Existing output directory")
+    parser.add_argument("--inp_refs", help="Directory of additional reference clips")
+    args = parser.parse_args()
     synthesize(
-        GPT_MODEL,
-        SOVITS_MODEL,
-        REF_AUDIO,
-        REF_TEXT,
-        REF_LANGUAGE,
-        TARGET_TEXT,
-        TARGET_LANGUAGE,
-        OUTPUT_PATH,
-        inp_refs,
+        args.gpt_model, args.sovits_model, args.ref_audio, args.ref_text,
+        args.ref_language, args.target_text, args.target_language, args.output_path,
+        args.inp_refs,
     )
 
 

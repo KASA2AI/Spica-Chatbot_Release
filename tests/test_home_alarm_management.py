@@ -13,7 +13,7 @@ from test_home_alarms import Clock, Speech, drive, ready_output, room
 
 
 def stamp(value):
-    return datetime.fromisoformat(value + '+08:00').timestamp()
+    return datetime.fromisoformat(value).timestamp()
 
 
 def home(tmp_path):
@@ -37,6 +37,34 @@ def change(env, request, action, **arguments):
 def view(env):
     with env.alarms.conversation('query', 'home-local-control', want_audio=False):
         return env.alarms.plan()
+
+
+def test_old_schedule_uses_computer_clock_but_temporary_alarm_keeps_its_instant(tmp_path):
+    env = home(tmp_path)
+    fixed = change(env, 'fixed', 'save_fixed', local_time='00:05', weekdays=[0])['next']
+    once = stamp('2026-09-21T00:10:00')
+    temporary = change(env, 'once', 'add_temporary', due_at=once)['temporary'][0]
+
+    # Simulate a legacy database whose saved wall times disagree with its generated instants.
+    with env.store.db() as db:
+        db.execute("UPDATE schedule SET spec=json_set(spec, '$.timezone', 'legacy')")
+        db.execute("UPDATE schedule SET spec=json_set(spec, '$.local_time', '00:20') WHERE id=?",
+                   (fixed['schedule_id'],))
+        db.execute("UPDATE schedule SET spec=json_set(spec, '$.local_time', '00:25') WHERE id=?",
+                   (temporary['id'],))
+
+    plan = view(env)
+    assert 'timezone' not in plan['fixed']
+    due = stamp('2026-09-21T00:20:00')
+    assert plan['fixed']['next']['due_at'] == due
+    assert env.alarms.instances[fixed['id']]['wake_at'] == due - 300
+    assert plan['temporary'][0]['scheduled_for'] == plan['next']['due_at'] == once
+    assert plan['temporary'][0]['local_time'] == '00:10:00'
+    assert view(env)['revision'] == plan['revision']
+    change(env, 'off', 'set_enabled', schedule_id=temporary['id'], enabled=False)
+    restored = change(env, 'on', 'set_enabled', schedule_id=temporary['id'], enabled=True)
+    assert restored['next']['due_at'] == once
+    env.alarms.close()
 
 
 def test_one_fixed_alarm_updates_in_place_and_survives_restart(tmp_path):
@@ -247,7 +275,7 @@ def test_bedtime_spoken_time_keeps_earlier_independent_alarm_and_uses_its_wake_t
         clock=lambda: env.clock.mono, wall_clock=lambda: env.clock.at)
     with env.alarms.conversation('goodnight', 'desktop', user_text='晚安，明早九点叫我', want_audio=False):
         result = env.alarms.prepare_bedtime_from_text(wake_date='2026-09-21', wake_time='09:00')
-    assert result['wake_datetime'].endswith('08:30:00+08:00')
+    assert result['wake_datetime'] == datetime(2026, 9, 21, 8, 30).astimezone().isoformat()
     assert view(env)['fixed']['next']['due_at'] == stamp('2026-09-21T09:00:00')
     assert any(v['kind'] == 'temporary' and v['due_at'] == stamp('2026-09-21T08:30:00') for v in view(env)['upcoming'])
     env.alarms.close()
@@ -427,7 +455,7 @@ def test_legacy_fixed_rules_require_explicit_choice_and_preserve_history(tmp_pat
     env = home(tmp_path)
     for request, clock in [('legacy-one', '08:00'), ('legacy-two', '09:00')]:
         with env.alarms.conversation(request, 'home-local-control'):
-            env.alarms.create(local_time=clock, timezone='Asia/Shanghai', weekdays=[0, 1, 2, 3, 4])
+            env.alarms.create(local_time=clock, weekdays=[0, 1, 2, 3, 4])
     result = view(env)
     assert len(result['fixed_conflicts']) == 2 and result['fixed'] is None
     with pytest.raises(ValueError, match='多个'):
@@ -529,7 +557,7 @@ def test_answer_to_bedtime_question_reuses_intent_and_waits_for_new_reply(tmp_pa
     bedtime.step()
     with env.alarms.conversation('answer', 'desktop', user_text='明早九点叫我', want_audio=False):
         result = env.alarms.prepare_bedtime_from_text(wake_date='2026-09-21', wake_time='09:00')
-    assert result['wake_datetime'].endswith('09:00:00+08:00')
+    assert result['wake_datetime'] == datetime(2026, 9, 21, 9).astimezone().isoformat()
     settle(bedtime, {'waiting_reply'})
     assert lights == ['off'] and 'Suspend' not in logind.calls
     bedtime.observe_text_delivery('night', True)

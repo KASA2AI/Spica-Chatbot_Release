@@ -1776,7 +1776,7 @@ def test_ytdlp_network_failure_restarts_extractor_and_second_attempt_succeeds(
     ("ERROR: This video may be deleted or geo-restricted", "不可用"),
     ("ERROR: No space left on device after connection reset", "本地保存或合并失败"),
     ("ERROR: ffmpeg postprocessing failed after IncompleteRead", "本地保存或合并失败"),
-    ("ERROR: [Errno 13] Permission denied: '/home/account/anime.part'; "
+    ("ERROR: [Errno 13] Permission denied: '/tmp/fixture/anime.part'; "
      "getaddrinfo failed",
      "本地保存或合并失败"),
 ])

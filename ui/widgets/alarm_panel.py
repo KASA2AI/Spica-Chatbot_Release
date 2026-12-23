@@ -1,6 +1,5 @@
 """Alarm presentation and editors; all scheduling decisions belong to Home."""
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import QDate, QTime, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
@@ -10,8 +9,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from spica.local_time import LOCAL
+
 _DAYS = ('周一', '周二', '周三', '周四', '周五', '周六', '周日')
-_ZONE = ZoneInfo('Asia/Shanghai')
 _STYLE = """QDialog { background: #171e26; color: #edf3f8; font-size: 14px; }
 QLabel { color: #edf3f8; background: transparent; }
 QLabel[muted="true"] { color: #a8b5c3; }
@@ -37,8 +37,8 @@ QWidget#alarmRows { background: transparent; }
 
 
 def _date_text(epoch, now):
-    local = datetime.fromtimestamp(epoch, _ZONE)
-    today = datetime.fromtimestamp(now, _ZONE).date()
+    local = datetime.fromtimestamp(epoch, LOCAL)
+    today = datetime.fromtimestamp(now, LOCAL).date()
     delta = (local.date() - today).days
     day = '今天' if delta == 0 else '明天' if delta == 1 else local.strftime('%m月%d日')
     return f'{day} {_DAYS[local.weekday()]} {local:%H:%M}'
@@ -212,7 +212,7 @@ class AlarmPanel(QDialog):
         self._snapshot = value
         now = value['now']
         upcoming, fixed = value['next'], value['fixed']
-        self.next_time.setText(datetime.fromtimestamp(upcoming['due_at'], _ZONE).strftime('%H:%M') if upcoming else '暂无安排')
+        self.next_time.setText(datetime.fromtimestamp(upcoming['due_at'], LOCAL).strftime('%H:%M') if upcoming else '暂无安排')
         self.next_detail.setText((_date_text(upcoming['due_at'], now) + ' · ' +
             ('固定作息的本次调整' if upcoming.get('adjustment') else '固定作息' if upcoming['kind'] == 'fixed' else '临时闹钟'))
             if upcoming else '可以设置固定作息，或添加一次临时叫醒')
@@ -231,7 +231,7 @@ class AlarmPanel(QDialog):
             detail = '发现多个旧作息。选择保留一个后，其他旧作息停用，历史保留。'
             self.fixed_time.setText('选择作息')
             self.fixed_detail.setText(detail)
-        rows_key = (value['revision'], datetime.fromtimestamp(now, _ZONE).date(),
+        rows_key = (value['revision'], datetime.fromtimestamp(now, LOCAL).date(),
                     tuple((v['id'], (v['next'] or {}).get('due_at'), v['enabled'],
                            v.get('can_enable'), (v.get('execution') or {}).get('state'),
                            bool(v.get('active'))) for v in value['temporary']),
@@ -354,14 +354,14 @@ class AlarmEditor(QDialog):
         due = None if kind == 'fixed' else (self.value.get('due_at') or (self.value.get('next') or {}).get('due_at')
                     or (self.value.get('scheduled_for') if self.value.get('can_enable') else None))
         self._original_due = due
-        local = datetime.fromtimestamp(due or now, _ZONE)
+        local = datetime.fromtimestamp(due or now, LOCAL)
         if kind != 'fixed' and not due:
             if self.value:
-                local = datetime.combine(local.date(), time.fromisoformat(raw_time), _ZONE)
+                local = datetime.combine(local.date(), time.fromisoformat(raw_time), LOCAL)
                 if local.timestamp() <= now:
                     local += timedelta(days=1)
             else:
-                local = datetime.fromtimestamp(now+300, _ZONE).replace(second=0, microsecond=0)
+                local = datetime.fromtimestamp(now+300, LOCAL).replace(second=0, microsecond=0)
             raw_time = local.strftime('%H:%M')
         if due:
             raw_time = local.strftime('%H:%M')
@@ -371,10 +371,10 @@ class AlarmEditor(QDialog):
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat('yyyy年MM月dd日 ddd')
         self.date_edit.setDate(QDate(local.year, local.month, local.day))
-        today = datetime.fromtimestamp(now, _ZONE)
+        today = datetime.fromtimestamp(now, LOCAL)
         self.date_edit.setMinimumDate(QDate(today.year, today.month, today.day))
         if kind != 'fixed':
-            layout.addWidget(QLabel('仅此一次 · 北京时间'))
+            layout.addWidget(QLabel('仅此一次 · 本机时间'))
             layout.addWidget(self.date_edit)
         self.label_edit = QLineEdit(self.value.get('label', ''))
         self.label_edit.setMaxLength(80)
@@ -428,9 +428,9 @@ class AlarmEditor(QDialog):
         else:
             day = self.date_edit.date().toPython()
             selected = self.time_edit.time().toPython()
-            due = datetime.combine(day, selected, _ZONE).timestamp()
+            due = datetime.combine(day, selected, LOCAL).timestamp()
             if self._original_due is not None:
-                original = datetime.fromtimestamp(self._original_due, _ZONE)
+                original = datetime.fromtimestamp(self._original_due, LOCAL)
                 if (day, selected.hour, selected.minute) == (original.date(), original.hour, original.minute):
                     due = self._original_due  # A label-only edit preserves relative-alarm seconds.
             values = dict(due_at=due, label=self.label_edit.text())
